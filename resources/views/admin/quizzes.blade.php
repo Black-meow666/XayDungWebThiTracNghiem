@@ -15,6 +15,18 @@
     </div>
 
     <div class="bg-white rounded-2xl shadow overflow-hidden">
+        <div class="px-6 py-4 border-b border-gray-100 flex justify-end">
+            <label for="quizTitleSearch" class="relative block w-full max-w-sm">
+                <i class="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-indigo-500"></i>
+                <input
+                    id="quizTitleSearch"
+                    type="search"
+                    placeholder="Tìm tên đề thi..."
+                    aria-label="Tìm theo tên đề thi"
+                    class="w-full border border-gray-200 rounded-xl pl-11 pr-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+                >
+            </label>
+        </div>
         <table class="min-w-full">
             <thead class="bg-gray-50">
                 <tr>
@@ -29,7 +41,7 @@
             </thead>
             <tbody class="divide-y divide-gray-100">
                 @forelse($quizzes as $quiz)
-                <tr class="hover:bg-gray-50">
+                <tr class="quiz-row hover:bg-gray-50" data-quiz-title="{{ $quiz->title }}">
                     <td class="px-6 py-4">#{{ $quiz->id }}</td>
                     <td class="px-6 py-4 font-medium">{{ $quiz->title }}</td>
                     <td class="px-6 py-4">{{ $quiz->duration }} phút</td>
@@ -71,12 +83,19 @@
                     </td>
                 </tr>
                 @empty
-                <tr>
+                <tr id="quizListEmpty">
                     <td colspan="7" class="text-center py-12 text-gray-500">
                         Chưa có đề thi nào. Hãy tạo đề thi mới!
                     </td>
                 </tr>
                 @endforelse
+                @if($quizzes->isNotEmpty())
+                <tr id="quizSearchEmpty" hidden>
+                    <td colspan="7" class="text-center py-8 text-gray-500">
+                        Không tìm thấy đề thi phù hợp.
+                    </td>
+                </tr>
+                @endif
             </tbody>
         </table>
     </div>
@@ -190,6 +209,38 @@
 <script>
 let questionsData = {};
 let selectedQuestions = {};
+
+const quizTitleSearch = document.getElementById('quizTitleSearch');
+const quizRows = Array.from(document.querySelectorAll('.quiz-row'));
+const quizSearchEmpty = document.getElementById('quizSearchEmpty');
+
+function normalizeQuizTitle(value) {
+    return value
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[đĐ]/g, 'd')
+        .toLocaleLowerCase('vi')
+        .trim();
+}
+
+function filterQuizzesByTitle() {
+    const searchTerm = normalizeQuizTitle(quizTitleSearch.value);
+    let visibleCount = 0;
+
+    quizRows.forEach((row) => {
+        const title = normalizeQuizTitle(row.dataset.quizTitle || '');
+        const matches = title.includes(searchTerm);
+
+        row.hidden = !matches;
+        if (matches) visibleCount++;
+    });
+
+    if (quizSearchEmpty) {
+        quizSearchEmpty.hidden = searchTerm.length === 0 || visibleCount > 0;
+    }
+}
+
+quizTitleSearch.addEventListener('input', filterQuizzesByTitle);
 
 async function loadQuestionsBySubject() {
     const subjectId = document.getElementById('subjectSelect').value;
